@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>PhotoGram - Consumer</title></head>
+<body>
+  <h1>PhotoGram — Feed</h1>
+  <div id="feed"></div>
+  <p><a href="creator.html">Go to Creator view</a></p>
+<script>
+const API = 'http://localhost:4000';
+
+async function load(){
+  const res = await fetch(API + '/api/media');
+  const data = await res.json();
+  const feed = document.getElementById('feed');
+  feed.innerHTML = '';
+  for(const m of data){
+    const card = document.createElement('div');
+    card.style.border='1px solid #ddd'; card.style.padding='12px'; card.style.margin='8px 0';
+    const img = document.createElement('img');
+    img.src = API + '/uploads/' + m.filename;
+    img.style.width = '320px'; img.style.display='block';
+    const title = document.createElement('h3'); title.textContent = m.title;
+    const caption = document.createElement('p'); caption.textContent = m.caption;
+
+    // comments list
+    const commentsDiv = document.createElement('div');
+    commentsDiv.id = 'comments-' + m._id;
+    const commentInput = document.createElement('input');
+    commentInput.placeholder = 'Write a comment...';
+    const commentBtn = document.createElement('button');
+    commentBtn.textContent = 'Post comment';
+    commentBtn.onclick = async ()=>{
+      await fetch(API + '/api/comments', { method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ mediaId: m._id, text: commentInput.value }) });
+      commentInput.value=''; await load(); // reload
+    };
+
+    // rating buttons
+    const ratingDiv = document.createElement('div');
+    ratingDiv.style.marginTop='8px';
+    for(let s=1;s<=5;s++){
+      const b = document.createElement('button');
+      b.textContent = '⭐'+s;
+      b.onclick = async ()=>{ await fetch(API + '/api/ratings', { method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ mediaId: m._id, stars: s }) }); await load(); };
+      ratingDiv.appendChild(b);
+    }
+
+    // avg rating
+    const avgDiv = document.createElement('div'); avgDiv.id = 'avg-'+m._id; avgDiv.style.marginTop='6px';
+
+    card.appendChild(title);
+    card.appendChild(img);
+    card.appendChild(caption);
+    card.appendChild(avgDiv);
+    card.appendChild(ratingDiv);
+    card.appendChild(document.createElement('br'));
+    card.appendChild(commentInput);
+    card.appendChild(commentBtn);
+    card.appendChild(document.createElement('div'));
+    feed.appendChild(card);
+
+    // load comments and rating per media
+    (async ()=>{
+      const cRes = await fetch(API + '/api/comments/' + m._id);
+      const cData = await cRes.json();
+      const cd = document.getElementById('comments-' + m._id);
+      cd.innerHTML = '<h4>Comments</h4>' + cData.map(c=>'<p style="font-style:italic">- '+c.text+'</p>').join('');
+      const rRes = await fetch(API + '/api/ratings/avg/' + m._id);
+      const rData = await rRes.json();
+      document.getElementById('avg-' + m._id).textContent = 'Average rating: ' + (rData.avg ? rData.avg.toFixed(1) : 'No ratings');
+    })();
+  }
+}
+
+load();
+</script>
+</body>
+</html>
